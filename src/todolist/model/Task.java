@@ -196,7 +196,7 @@ public abstract class Task {
         this.colour = (colour == null || colour.trim().isEmpty()) ? null : colour.trim();
     }
 
-    /** The day this task was created, or null for a task from an older file. */
+    /** The day this task was created, or null when it is not set. */
     public LocalDate getCreatedDate() {
         return createdDate;
     }
