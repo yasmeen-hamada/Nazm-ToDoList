@@ -79,9 +79,6 @@ public final class ToDoManager {
     /** While loading from disk we do not want to fire an event per task. */
     private boolean silent = true;
 
-    /** True when the file that was read came from an older version. */
-    private boolean legacyFile;
-
     /** The name the user asked the program to call her, or an empty string. */
     private String userName = "";
 
@@ -102,11 +99,6 @@ public final class ToDoManager {
             seedDemoTasks();
         }
         silent = false;
-        if (legacyFile) {
-            // An older file was read: it has loaded correctly, and writing it
-            // back in the current format drops the columns that no longer exist.
-            save();
-        }
     }
 
     /**
@@ -494,10 +486,8 @@ public final class ToDoManager {
     }
 
     /**
-     * Reads the saved list. Files written by older versions of the program are
-     * accepted: the lines that hold the retired columns (the name, the team
-     * list, the person a task was assigned to) are skipped or ignored, and a row
-     * that cannot be read is dropped instead of stopping the whole load.
+     * Reads the saved list. A row that cannot be read is dropped instead of
+     * stopping the whole load.
      *
      * @return true when at least one task was read
      */
@@ -528,9 +518,8 @@ public final class ToDoManager {
                     continue;
                 }
                 if (row.startsWith("#")) {
-                    // A header line from an older version: the name of the person
-                    // and the list of team names used to live here.
-                    legacyFile = true;
+                    // The profile line above is the only header the file uses;
+                    // any other line that starts with # is not a task.
                     continue;
                 }
                 String[] parts = row.split("\t", -1);
@@ -538,12 +527,6 @@ public final class ToDoManager {
                     continue;
                 }
                 try {
-                    // A line of an older layout is read here too: TaskLine drops
-                    // the retired column first, so both layouts come back as a
-                    // task through the same code.
-                    if (TaskLine.isOlderLayout(parts)) {
-                        legacyFile = true;
-                    }
                     tasks.add(TaskLine.read(parts));
                 } catch (RuntimeException skipped) {
                     // One unreadable row must not lose the rest of the list.
