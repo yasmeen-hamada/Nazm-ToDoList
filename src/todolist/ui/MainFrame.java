@@ -11,10 +11,11 @@ import todolist.core.ToDoManager;
 import todolist.model.Task;
 
 /**
- * The main window, and the four pages it holds.
+ * The main window, and the five pages it holds.
  *
- * <p>The program is a four-page application: the opening page, the list, the
- * page of one task and the form. All four live in the same window, inside a
+ * <p>The program is a five-page application: the opening page, the list, the
+ * page of one task, the form and the profile page. All five live in the same
+ * window, inside a
  * {@link CardLayout}, so moving from one to another never opens a second window
  * and never loses what the page behind already knows - the filter, the sort
  * order and the scroll position of the list are still there when the user comes
@@ -79,7 +80,7 @@ public class MainFrame extends JFrame {
     }
 
     // ==================================================================
-    // Navigation between the four pages
+    // Navigation between the five pages
     // ==================================================================
 
     /**
