@@ -47,7 +47,7 @@ import todolist.model.TaskType;
 import todolist.model.UrgentTask;
 
 /**
- * Page 4 of the four: the new task / edit task form.
+ * Page 4 of the five: the new task / edit task form.
  *
  * <p>It collects the fields the user typed, validates them, and then asks
  * {@link TaskFactory} to build the task. It does not add anything to the list
