@@ -1,6 +1,7 @@
 package todolist.core;
 
 import java.io.IOException;
+import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -36,9 +37,11 @@ import todolist.model.TaskType;
  * simply starts with a set of demo tasks instead of crashing.</p>
  *
  * <p>The manager never touches that file itself. It talks to a {@link TaskStore},
- * and the store it is given is a {@link FileTaskStore}: the manager stays free of
- * file handling, and a second kind of storage could be added without touching
- * this class.</p>
+ * and the store it is given is a {@link BackupTaskStore} wrapped around a
+ * {@link FileTaskStore}: the manager stays free of file handling, and a second
+ * kind of storage could be added without touching this class. The decorator adds
+ * one thing of its own, a copy of the file from before every save, and the
+ * manager does not have to know that it is there.</p>
  *
  * @author To-Do List team
  */
@@ -70,7 +73,7 @@ public final class ToDoManager {
      */
     private final Set<Task> spawned = Collections.newSetFromMap(new IdentityHashMap<Task, Boolean>());
     private final List<TaskObserver> observers = new ArrayList<TaskObserver>();
-    /** The store the list is saved in - see FileTaskStore. */
+    /** The store the list is saved in: a FileTaskStore with a BackupTaskStore around it. */
     private final TaskStore store;
 
     /** While loading from disk we do not want to fire an event per task. */
@@ -91,7 +94,10 @@ public final class ToDoManager {
      */
     private ToDoManager() {
         String home = System.getProperty("user.home", ".");
-        store = new FileTaskStore(Paths.get(home, ".todolist-app", "tasks.tsv"));
+        Path file = Paths.get(home, ".todolist-app", "tasks.tsv");
+        // The decorator goes around the real store: every save first keeps a copy
+        // of the file as it was, and then FileTaskStore writes the new text.
+        store = new BackupTaskStore(new FileTaskStore(file), file);
         if (!load()) {
             seedDemoTasks();
         }
@@ -532,15 +538,13 @@ public final class ToDoManager {
                     continue;
                 }
                 try {
-                    // A row of the current layout is read directly. A row of an
-                    // older layout is handed to its ADAPTER, which translates it
-                    // into the same interface, so nothing below has to know
-                    // which of the two layouts it came from.
-                    TaskRow savedRow = TaskRow.of(parts);
-                    if (savedRow.isLegacy()) {
+                    // A line of an older layout is read here too: TaskLine drops
+                    // the retired column first, so both layouts come back as a
+                    // task through the same code.
+                    if (TaskLine.isOlderLayout(parts)) {
                         legacyFile = true;
                     }
-                    tasks.add(savedRow.toTask());
+                    tasks.add(TaskLine.read(parts));
                 } catch (RuntimeException skipped) {
                     // One unreadable row must not lose the rest of the list.
                     System.err.println("Skipped one saved row: " + skipped.getMessage());
