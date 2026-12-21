@@ -18,7 +18,7 @@ import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
 /**
- * Page 1 of the four: the opening page.
+ * Page 1 of the five: the opening page.
  *
  * <p>It asks for one optional thing - the name the program should call the user
  * by - and for nothing else: no account, no password, no role. The page shows
