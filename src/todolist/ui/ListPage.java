@@ -39,7 +39,7 @@ import todolist.model.Task;
 import todolist.model.TaskStatus;
 
 /**
- * Page 2 of the four: the task list.
+ * Page 2 of the five: the task list.
  *
  * <p>It holds the counters, the search / filter / sort bar, the list of task
  * cards, the same tasks as a table, and the message strip. The page is an
