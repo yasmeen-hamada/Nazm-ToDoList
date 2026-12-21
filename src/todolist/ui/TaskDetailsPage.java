@@ -29,7 +29,7 @@ import todolist.model.Task;
 import todolist.model.TaskStatus;
 
 /**
- * Page 3 of the four: everything about one task, on its own page.
+ * Page 3 of the five: everything about one task, on its own page.
  *
  * <p>The list shows a summary of a task; this page shows the whole of it - its
  * type, its priority, its due date, its status, the value that belongs to its
