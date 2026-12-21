@@ -2,7 +2,7 @@
 
 A desktop to-do list written in Java with Swing, made for the Selected Labs in Software Engineering course project. On screen the app is called Nazm (نظّم, "organise"); the project itself is the To-Do List Application the brief asked for.
 
-It is a single-user program: you open it, add your tasks, tick them off, and the list is still there the next time you start it. The code is built around five design patterns (Singleton, Factory Method, Observer, Prototype and Adapter), and most of it exists to show those patterns doing real work rather than sitting on a slide.
+It is a single-user program: you open it, add your tasks, tick them off, and the list is still there the next time you start it. The code is built around five design patterns (Singleton, Factory Method, Observer, Prototype and Decorator), and most of it exists to show those patterns doing real work rather than sitting on a slide.
 
 ![The task list](screenshots/list-page.png)
 
@@ -57,7 +57,7 @@ src/todolist
   Main.java
   model/   Task, SimpleTask, UrgentTask, RecurringTask, TaskType, TaskPriority, TaskStatus
   core/    ToDoManager, TaskFactory, TaskObserver, TaskEvent, NotificationService,
-           TaskStore, FileTaskStore, TaskRow, SavedTaskRow, LegacyTaskRow, LegacyTaskRowAdapter
+           TaskStore, FileTaskStore, BackupTaskStore, TaskLine
   ui/      MainFrame, OpeningPage, ListPage, TaskCard, TaskTable, TaskDetailsPage,
            TaskFormPage, ProfilePage, Theme, logo.png, header.png
 ```
@@ -81,10 +81,8 @@ src/todolist
 - `NotificationService` - the one message strip (a second Singleton) and a second observer: it turns an event into a sentence and passes it to its listeners.
 - `TaskStore` - what the program is allowed to do with the saved list: `exists()`, `readLines()`, `write(String)`. No file is mentioned in it.
 - `FileTaskStore` - the only class that touches the disk: creates the folder, reads the file, replaces it, and skips a write whose text is already in the file.
-- `TaskRow` - one saved line seen as one task: `toTask()`, `isLegacy()`, and the static `of(parts)` that decides which reader a line needs.
-- `SavedTaskRow` - a line of the current layout, read column by column.
-- `LegacyTaskRow` - a line of the older layout, kept exactly as it was found.
-- `LegacyTaskRowAdapter` - drops the retired assignee column and hands the rest to `SavedTaskRow`.
+- `BackupTaskStore` - Decorator: implements `TaskStore` around another `TaskStore`, copies the file as it was just before every write, and passes `exists()` and `readLines()` straight through.
+- `TaskLine` - one saved line read as a task: the columns in order, the defaults for the columns an older file does not have, and the one column that was retired. Plain code, no pattern.
 
 ### todolist.ui
 
@@ -107,13 +105,13 @@ Ticking a task on a card touches most of the program, so it is a good way to rea
 2. The manager does not set the status itself. It keeps asking the task to advance until the status it wants is reached, so the workflow stays in `TaskStatus.next()`.
 3. The manager tells every registered observer, with a `TaskEvent` (Observer). `ListPage` redraws the cards, the counters and the progress bar; `NotificationService` writes a sentence in the message strip.
 4. If the task was a recurring one and it is now completed, the manager asks it for its next occurrence. That copy is made with `clone()` and then changed (Prototype), and it is added to the list unless a pending occurrence with the same title and date is already there.
-5. The manager saves the list through its `TaskStore`.
+5. The manager saves the list through its `TaskStore`. `BackupTaskStore` keeps the file from before the change as `tasks.tsv.bak` first, and `FileTaskStore` then writes the new text.
 
 ## Where the list is saved
 
 One text file, one line per task, in your home folder: `~/.todolist-app/tasks.tsv` (on Windows, `C:\Users\<name>\.todolist-app\tasks.tsv`). The columns are separated by tabs, so the file stays readable in a text editor. The first line holds the name the program greets you with and the day the list was started.
 
-The manager never opens the file itself: it asks the `TaskStore`, and the class behind it is `FileTaskStore`. Reading a line goes through `TaskRow`, which is also where old files are handled.
+The manager never opens the file itself: it asks the `TaskStore`, and the class behind it is `FileTaskStore`. Before every save, `BackupTaskStore` copies the file as it was to `tasks.tsv.bak` in the same folder, so the version from before the last change is always one file away. Reading a line goes through `TaskLine`, which is also where old files are handled.
 
 ## SOLID principles
 
@@ -127,7 +125,7 @@ Two places are less clean. `ToDoManager` keeps the list, and it also writes the 
 
 ### Open/Closed
 
-Two parts are genuinely closed for modification. A new observer can be added without touching `ToDoManager`, because it only knows the `TaskObserver` interface. A different kind of storage can be written behind `TaskStore` without touching the logic of the manager.
+Two parts are genuinely closed for modification. A new observer can be added without touching `ToDoManager`, because it only knows the `TaskObserver` interface. A different kind of storage can be written behind `TaskStore` without touching the logic of the manager, and so can a store that only adds something to another one: `BackupTaskStore` was written that way, around `FileTaskStore`, and no line of `ToDoManager` had to change for it.
 
 A new kind of task is not as open. It needs a new subclass, a new constant in `TaskType`, a new case in `TaskFactory.create()`, and a branch in `TaskFormPage.updateExtraRow()` so the form knows which extra field to show. A third sort order is similar: a value in `ToDoManager.SortOrder`, a branch in `getTasks()`, and one more comparator method.
 
@@ -139,7 +137,7 @@ The weak spot is that two classes still ask for the type with `instanceof`. `ToD
 
 ### Interface Segregation
 
-The interfaces are small and each has one reason to exist: `TaskObserver` (one method), `TaskStore` (three), `TaskRow` (two plus the static factory `of()`). No class is made to implement a method it does not use.
+The interfaces are small and each has one reason to exist: `TaskObserver` (one method) and `TaskStore` (three). No class is made to implement a method it does not use, and `BackupTaskStore` passes on all three of `TaskStore` because it is meant to stand in for another one.
 
 The exception is `TaskCard.Actions`, the callback interface a card uses to talk to the list page. It has six methods (`onOpen`, `onAdvance`, `onToggleDone`, `onEdit`, `onDelete`, `onStar`), so a class that wants two of them still has to write all six. Today `ListPage` is the only implementation and it uses all six, so nothing is broken, but it is the one interface we would split.
 
@@ -147,17 +145,17 @@ The exception is `TaskCard.Actions`, the callback interface a card uses to talk 
 
 The manager depends on the `TaskStore` abstraction rather than on `FileTaskStore` for what it does: the field is declared as `TaskStore` and only `exists()`, `readLines()` and `write()` are called on it. In the same way it notifies `TaskObserver` objects and has no idea that the pages or the message strip exist.
 
-Two things stop it from being fully inverted. The concrete store is created inside the manager's private constructor (`new FileTaskStore(...)`) and the field is final, so there is no way to give the manager another store, for example a fake one in a test. And the pages call `ToDoManager.getInstance()` directly, so the interface layer depends on a concrete class, not on an interface.
+Two things stop it from being fully inverted. The concrete store is created inside the manager's private constructor (`new BackupTaskStore(new FileTaskStore(...), file)`) and the field is final, so there is no way to give the manager another store, for example a fake one in a test. And the pages call `ToDoManager.getInstance()` directly, so the interface layer depends on a concrete class, not on an interface.
 
 ### Where the five stand
 
 | Principle | How it stands | Where to look |
 | --- | --- | --- |
 | Single Responsibility | Mostly | `FileTaskStore`, `TaskObserver` and `Theme` do one job; `ToDoManager` also writes the file format and the example list |
-| Open/Closed | Partly | Observer and `TaskStore` are open; a new task type edits `TaskType`, `TaskFactory` and the form |
+| Open/Closed | Partly | Observer, `TaskStore` and the decorator around it are open; a new task type edits `TaskType`, `TaskFactory` and the form |
 | Liskov Substitution | Holds, with two type checks | `Task` is used everywhere; `instanceof` in `ToDoManager.publishStatusChange()` and `TaskFormPage` |
-| Interface Segregation | Mostly | `TaskObserver`, `TaskStore` and `TaskRow` are small; `TaskCard.Actions` has six methods |
-| Dependency Inversion | Partly | The manager talks to `TaskStore` but builds a `FileTaskStore` itself; the pages use the concrete singleton |
+| Interface Segregation | Mostly | `TaskObserver` and `TaskStore` are small; `TaskCard.Actions` has six methods |
+| Dependency Inversion | Partly | The manager talks to `TaskStore` but builds the `FileTaskStore` and its decorator itself; the pages use the concrete singleton |
 
 ## Design patterns
 
@@ -179,7 +177,7 @@ What it is. One method decides which concrete class to create, so the caller onl
 
 Why we used it. The form knows the user chose "Urgent", but it should not know that there is a class called `UrgentTask`, or that such a task also needs a number of hours. The same decision is needed when the saved file is read back, and both places should fill in the same defaults (24 hours for an urgent task, 7 days for a recurring one).
 
-Where it lives. `TaskFactory.create(TaskType, String, String, TaskPriority, LocalDate, int)`, a static method with one switch over the type; its products are `SimpleTask`, `UrgentTask` and `RecurringTask`. It is called from `TaskFormPage.save()` for a new task and from `SavedTaskRow.toTask()` when the file is loaded.
+Where it lives. `TaskFactory.create(TaskType, String, String, TaskPriority, LocalDate, int)`, a static method with one switch over the type; its products are `SimpleTask`, `UrgentTask` and `RecurringTask`. It is called from `TaskFormPage.save()` for a new task and from `TaskLine.read()` when the file is loaded.
 
 What you can see. Choosing "Urgent" in the Type box shows the "Finish within (hours)" field, and the form still never writes `new UrgentTask(...)`.
 
@@ -203,22 +201,22 @@ Where it lives. `Task.clone()` is abstract; `SimpleTask`, `UrgentTask` and `Recu
 
 What you can see. Ticking a Recurring task adds a Pending copy with the next date, in the same colour. Ticking the finished task again does not add a second copy, because the manager keeps the set of occurrences that have already produced theirs.
 
-### Adapter
+### Decorator
 
-What it is. A class that makes an existing class usable where another interface is expected, without changing either of them.
+What it is. A class that wraps another object of the same interface, adds one behaviour of its own, and passes every other call straight through to the object it wraps.
 
-Why we used it. The saved file changed layout once: the column that held the name of the person a task was assigned to was removed, so in an older line every column after the fifth sits one place further along. Old lists still have to open, and we did not want two separate readers that could drift apart.
+Why we used it. The list is saved after every change into one small file, and there is no undo. A write that stopped halfway, or a change the user did not mean, would take the whole list with it. The copy of the previous version has to be made around the save, and the manager should not have to know that it is being made: it saves the list as before, and something between it and the file keeps what was there.
 
-Where it lives. `TaskRow` is the target; its static `of(String[] parts)` looks at the sixth column and decides which reader a line needs. `SavedTaskRow` reads a line of the current layout. `LegacyTaskRow` is the adaptee: a line of the older layout, kept as it was found. `LegacyTaskRowAdapter` removes the retired column and hands the rest to `SavedTaskRow`. `ToDoManager.load()` only ever sees a `TaskRow`.
+Where it lives. `TaskStore` is the interface and `FileTaskStore` is the real store. `BackupTaskStore` implements the same three methods, holds another `TaskStore`, and in `write(String data)` copies the file to `tasks.tsv.bak` before handing the text to the store it wraps; `exists()` and `readLines()` are passed on unchanged. `ToDoManager` builds `new BackupTaskStore(new FileTaskStore(file), file)` in its constructor, so every other class still talks to a `TaskStore` and nothing else in the program changed.
 
-What you can see. A file written by the earlier version opens with its tasks, statuses, stars and colours, and the next save writes it in the current layout.
+What you can see. Change anything in the list and `~/.todolist-app/tasks.tsv.bak` holds the version from before that change, while the program on screen looks exactly the same. Putting the list back is copying that file over `tasks.tsv`.
 
 ## What we would improve
 
 - Tests. There are none, and every check we did was by hand. Testing `ToDoManager` would first need a way to give it a different `TaskStore`, which today we cannot.
 - The two `instanceof` checks (see Liskov above). A `setExtraValue(int)` on `Task` would remove both.
 - Give the manager its store from outside instead of building a `FileTaskStore` in the constructor, and let the pages depend on an interface rather than on `ToDoManager.getInstance()`.
-- Move the file format out of `ToDoManager`. A writer next to `SavedTaskRow` would leave the manager with list logic only.
+- Move the file format out of `ToDoManager`. A writer next to `TaskLine` would leave the manager with list logic only.
 - Move the English sentences out of the model (`getDueLabel()`, `getStatusHint()`) into the ui package.
 - `ListPage` is about 700 lines and holds the counters, the toolbar, the cards, the table and the message strip. It could be split into a few panels.
 - An empty list comes back as the example list on the next start, because the loader treats a file with no tasks as a first run. A "start empty" option would fix that.
