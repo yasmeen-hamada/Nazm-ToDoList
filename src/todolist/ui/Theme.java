@@ -142,10 +142,9 @@ public final class Theme {
     }
 
     /**
-     * The name of a colour as this version of the program writes it. A file
-     * saved by an earlier version carries the old six names, and a task must keep
-     * its colour when the palette is changed, so the old names are read as the
-     * nearest colour of today's set.
+     * The name of a colour as this version of the program writes it. A task has
+     * to keep its colour when the palette changes, so a name that is not one of
+     * today's names is read as the nearest colour of the current set.
      *
      * @param name the name saved with the task
      * @return the name of the same colour in {@link #PALETTE_NAMES}
