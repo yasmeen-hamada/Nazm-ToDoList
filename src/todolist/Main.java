@@ -23,8 +23,9 @@ import todolist.ui.MainFrame;
  * </ol>
  *
  * <p>The window that opens first is the {@link MainFrame}, and it opens on the
- * opening page. All four pages of the program - the opening page, the list, the
- * page of one task and the form - live inside that one window.</p>
+ * opening page. All five pages of the program - the opening page, the list, the
+ * page of one task, the form and the profile page - live inside that one
+ * window.</p>
  *
  * @author To-Do List team
  */
