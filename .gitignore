@@ -1,0 +1,6 @@
+# NetBeans build output
+build/
+dist/
+
+# NetBeans user settings
+nbproject/private/
