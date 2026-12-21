@@ -82,7 +82,7 @@ src/todolist
 - `TaskStore` - what the program is allowed to do with the saved list: `exists()`, `readLines()`, `write(String)`. No file is mentioned in it.
 - `FileTaskStore` - the only class that touches the disk: creates the folder, reads the file, replaces it, and skips a write whose text is already in the file.
 - `BackupTaskStore` - Decorator: implements `TaskStore` around another `TaskStore`, copies the file as it was just before every write, and passes `exists()` and `readLines()` straight through.
-- `TaskLine` - one saved line read as a task: the columns in order, the defaults for the columns an older file does not have, and the one column that was retired. Plain code, no pattern.
+- `TaskLine` - one saved line read as a task: the columns in order, and the defaults for the optional ones. Plain code, no pattern.
 
 ### todolist.ui
 
@@ -111,7 +111,7 @@ Ticking a task on a card touches most of the program, so it is a good way to rea
 
 One text file, one line per task, in your home folder: `~/.todolist-app/tasks.tsv` (on Windows, `C:\Users\<name>\.todolist-app\tasks.tsv`). The columns are separated by tabs, so the file stays readable in a text editor. The first line holds the name the program greets you with and the day the list was started.
 
-The manager never opens the file itself: it asks the `TaskStore`, and the class behind it is `FileTaskStore`. Before every save, `BackupTaskStore` copies the file as it was to `tasks.tsv.bak` in the same folder, so the version from before the last change is always one file away. Reading a line goes through `TaskLine`, which is also where old files are handled.
+The manager never opens the file itself: it asks the `TaskStore`, and the class behind it is `FileTaskStore`. Before every save, `BackupTaskStore` copies the file as it was to `tasks.tsv.bak` in the same folder, so the version from before the last change is always one file away. Reading a line goes through `TaskLine`, the one class that knows the order of the columns.
 
 ## SOLID principles
 
